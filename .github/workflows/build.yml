@@ -1,0 +1,59 @@
+name: ProZone APK Build
+
+"on":
+push:
+branches:
+- main
+workflow_dispatch:
+
+permissions:
+contents: read
+
+jobs:
+build:
+runs-on: ubuntu-latest
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Setup Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: "17"
+
+  - name: Extract project ZIP
+    run: |
+      ZIP=$(find . -maxdepth 2 -name "ProZone-Offline-All-in-One.zip" -print -quit)
+      if [ -n "$ZIP" ]; then
+        mkdir -p extracted
+        unzip -o "$ZIP" -d extracted
+      fi
+
+  - name: Find Android project
+    id: project
+    run: |
+      FILE=$(find . -name settings.gradle -not -path './.git/*' -print -quit)
+      if [ -z "$FILE" ]; then
+        echo "ERROR: Android project files not found."
+        find . -maxdepth 3 -type f | head -100
+        exit 1
+      fi
+      DIR=$(dirname "$FILE")
+      echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+  - name: Setup Gradle
+    uses: gradle/actions/setup-gradle@v4
+    with:
+      gradle-version: "8.9"
+
+  - name: Build APK
+    run: gradle --no-daemon -p "${{ steps.project.outputs.dir }}" assembleDebug
+
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: ProZone-APK
+      path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+      if-no-files-found: error
