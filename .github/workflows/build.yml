@@ -1,0 +1,22 @@
+name: ProZone APK
+'on': {push: {branches: [main]}, workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Java
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - name: Extract and build APK
+        run: 'ZIP="$(find . -maxdepth 3 -name "ProZone-Offline-All-in-One.zip" -print -quit)"; test -n "$ZIP" || { echo "Project ZIP not found"; exit 1; }; mkdir -p extracted; unzip -o "$ZIP" -d extracted; gradle --no-daemon -p extracted/ProZone-Online-All-in-One assembleDebug'
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProZone-APK
+          path: extracted/ProZone-Online-All-in-One/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
